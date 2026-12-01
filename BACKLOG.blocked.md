@@ -66,3 +66,9 @@ back to BACKLOG.md to retry.
   blocked: 3 attempts failed (2026-11-25)
 - `common-error-format` Use one error format across the CLI. Acceptance: malformed input prints `error: <tool>: <message>` and exit 2; tested for three tools. Demo: `lab-tools cfu calculate --counts nope`. Files: lab_tools/cli.py, tests/test_cli.py
   blocked: 3 attempts failed (2026-11-26)
+- `cli-list-tools` Add `lab-tools list` with tool names and one-line descriptions. Acceptance: the command exits 0 and prints all 17 tools; tested. Demo: `lab-tools list`. Files: lab_tools/cli.py, tests/test_cli.py
+  blocked: 3 attempts failed (2026-12-01)
+- `cfu-serial-dilution-planner` Add a serial-dilution planner to cfu. Acceptance: it returns tube volumes and dilution factors for a target concentration; tested. Demo: `lab-tools cfu plan --stock 1e8 --target 1e3 --volume 1`. Files: lab_tools/microbiology/cfu.py, tests/test_cfu.py
+  blocked: 3 attempts failed (2026-12-01)
+- `mpn-unequal-replicates` Support unequal replicate volumes in MPN. Acceptance: the likelihood uses per-tube volumes and a test compares equal vs unequal designs. Demo: `lab-tools mpn --input mpn_unequal.csv`. Files: lab_tools/microbiology/mpn.py, tests/test_mpn.py
+  blocked: 3 attempts failed (2026-12-01)
