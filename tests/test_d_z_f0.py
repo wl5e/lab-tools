@@ -7,6 +7,7 @@ import pytest
 
 from lab_tools.sterility.d_z_f0 import (
     compute_f0,
+    compute_f0_sal,
     compute_d_value,
     compute_z_value,
     linear_regression,
@@ -118,6 +119,20 @@ def test_compute_f0_stepped_profile():
     assert compute_f0(profile, z=10.0) == pytest.approx(110.0)
 
 
+def test_compute_f0_sal_formula():
+    # D=1.5 min, N0=100, SAL=1e-6 => 1.5 * (2 - (-6)) = 12 min
+    assert compute_f0_sal(100, 1.5, 1e-6) == pytest.approx(12.0)
+
+
+def test_compute_f0_sal_rejects_invalid_inputs():
+    with pytest.raises(ValueError, match="bioburden"):
+        compute_f0_sal(0, 1.5)
+    with pytest.raises(ValueError, match="d121"):
+        compute_f0_sal(100, 0)
+    with pytest.raises(ValueError, match="sal"):
+        compute_f0_sal(100, 1.5, 1.0)
+
+
 def test_parse_profile_rows_accepts_time_temperature_csv(tmp_path):
     csv_path = tmp_path / "profile.csv"
     csv_path.write_text("time,temperature" + chr(10) + "0,121.1" + chr(10) + "15,121.1" + chr(10))
@@ -154,6 +169,29 @@ def test_f0_cli_prints_f0(tmp_path, capsys):
     assert rc == 0
     out = capsys.readouterr().out
     assert "F0: 15.000 minutes" in out
+
+
+def test_sal_cli_prints_required_f0(capsys):
+    from lab_tools.cli import main as cli_main
+
+    rc = cli_main([
+        "d-z-f0", "sal", "--bioburden", "100", "--d121", "1.5", "--sal", "1e-6",
+    ])
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Required F0: 12.000 minutes" in out
+
+
+def test_sal_json_output(capsys):
+    from lab_tools.cli import main as cli_main
+
+    rc = cli_main([
+        "d-z-f0", "sal", "--bioburden", "100", "--d121", "1.5", "--sal", "1e-6",
+        "--json",
+    ])
+    assert rc == 0
+    obj = json.loads(capsys.readouterr().out)
+    assert obj["F0_required"] == pytest.approx(12.0)
 
 
 def test_dvalue_json_output(tmp_path, capsys):

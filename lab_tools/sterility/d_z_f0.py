@@ -168,6 +168,26 @@ def compute_f0(
     return total
 
 
+def compute_f0_sal(
+    bioburden: float,
+    d121: float,
+    sal: float = 1e-6,
+) -> float:
+    """Compute the F0 required to reach a target sterility assurance level.
+
+    Uses the formula ``F0 = D121 * (log10(N0) - log10(SAL))`` where ``N0`` is
+    the initial bioburden and ``SAL`` is the target probability of a
+    non-sterile unit.
+    """
+    if bioburden <= 0:
+        raise ValueError("bioburden must be positive.")
+    if d121 <= 0:
+        raise ValueError("d121 must be positive.")
+    if not 0 < sal < 1:
+        raise ValueError("sal must be between 0 and 1.")
+    return d121 * (math.log10(bioburden) - math.log10(sal))
+
+
 def read_csv(filename: str) -> List[dict]:
     """Read CSV with columns: temperature (optional), time, logN."""
     rows = []
@@ -301,12 +321,54 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Output results as JSON",
     )
 
+    sal_parser = subparsers.add_parser(
+        "sal", help="Compute F0 required to reach a target SAL"
+    )
+    sal_parser.add_argument(
+        "--bioburden", type=float, required=True,
+        help="Initial bioburden (CFU) in the item",
+    )
+    sal_parser.add_argument(
+        "--d121", type=float, required=True,
+        help="D-value at 121 °C in minutes",
+    )
+    sal_parser.add_argument(
+        "--sal", type=float, default=1e-6,
+        help="Target sterility assurance level (default 1e-6)",
+    )
+    sal_parser.add_argument(
+        "--json", action="store_true",
+        help="Output results as JSON",
+    )
+
     return parser
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+
+    if args.command == "sal":
+        try:
+            f0_required = compute_f0_sal(args.bioburden, args.d121, args.sal)
+        except ValueError as e:
+            print(f"Error: {e}", file=sys.stderr)
+            return 1
+        if args.json:
+            print(json.dumps({
+                "F0_required": f0_required,
+                "bioburden": args.bioburden,
+                "d121": args.d121,
+                "sal": args.sal,
+            }))
+            return 0
+        print("F0 for Target SAL")
+        print("=================")
+        print(f"Bioburden: {args.bioburden:g} CFU")
+        print(f"D121: {args.d121:g} minutes")
+        print(f"Target SAL: {args.sal:g}")
+        print(f"Required F0: {f0_required:.3f} minutes")
+        return 0
 
     try:
         rows = read_csv(args.input)

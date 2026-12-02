@@ -72,3 +72,7 @@ back to BACKLOG.md to retry.
   blocked: 3 attempts failed (2026-12-01)
 - `mpn-unequal-replicates` Support unequal replicate volumes in MPN. Acceptance: the likelihood uses per-tube volumes and a test compares equal vs unequal designs. Demo: `lab-tools mpn --input mpn_unequal.csv`. Files: lab_tools/microbiology/mpn.py, tests/test_mpn.py
   blocked: 3 attempts failed (2026-12-01)
+- `elisa-5pl` Add a 5-parameter logistic model to ELISA fitting. Acceptance: 5PL fits a known asymmetric curve and exposes the fifth parameter; tested. Demo: `lab-tools elisa fit --input standards.csv --model 5pl`. Files: lab_tools/analytical/elisa.py, tests/test_elisa.py
+  blocked: 3 attempts failed (2026-12-02)
+- `hplc-capacity-selectivity` Add capacity factor and selectivity to HPLC SST. Acceptance: both metrics are computed from retention times and tested. Demo: `lab-tools hplc-sst --input peaks.csv --void-time 1.2`. Files: lab_tools/analytical/hplc_sst.py, tests/test_hplc_sst.py
+  blocked: 3 attempts failed (2026-12-02)
