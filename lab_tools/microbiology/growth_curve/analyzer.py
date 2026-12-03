@@ -2,6 +2,7 @@
 import warnings
 import numpy as np
 from scipy.optimize import curve_fit
+from scipy.stats import norm
 from .models import logistic, gompertz
 
 MODEL_MAP = {
@@ -106,4 +107,60 @@ def fit_growth_curve(t, y, model="logistic"):
         "r_squared": r2,
         "model": model,
         "doubling_time": doubling_time,
+    }
+
+
+def _fit_with_cov(t, y, model="logistic"):
+    """Fit a growth model and return parameters plus covariance matrix."""
+    if model not in MODEL_MAP:
+        raise ValueError(f"Unknown model '{model}'. Choose from {list(MODEL_MAP.keys())}")
+
+    func = MODEL_MAP[model]
+    t = np.asarray(t, dtype=float)
+    y = np.asarray(y, dtype=float)
+
+    mask = np.isfinite(t) & np.isfinite(y)
+    t = t[mask]
+    y = y[mask]
+
+    if len(t) < 4:
+        raise ValueError(f"Need at least 4 data points, got {len(t)}.")
+    if np.max(y) <= 0:
+        raise ValueError("All OD values are zero or negative; cannot fit.")
+
+    tmax = np.max(t)
+    p0 = np.array(_initial_guess(t, y))
+    bounds = ([0.0, 0.0, 0.0], [np.inf, np.inf, tmax])
+    popt, pcov = curve_fit(func, t, y, p0=p0, bounds=bounds, maxfev=10000)
+    return popt, pcov
+
+
+def compare_growth_rates(t_a, y_a, t_b, y_b, model="logistic", confidence=0.95):
+    """Compare the maximum growth rates of two wells with a confidence interval.
+
+    Returns a dict with each well's fitted ``mu``, the rate difference
+    (``mu_a - mu_b``), the standard error of that difference, and the
+    lower/upper confidence-interval bounds.
+    """
+    popt_a, pcov_a = _fit_with_cov(t_a, y_a, model)
+    popt_b, pcov_b = _fit_with_cov(t_b, y_b, model)
+
+    mu_a = float(popt_a[1])
+    mu_b = float(popt_b[1])
+    se_a = float(np.sqrt(pcov_a[1, 1]))
+    se_b = float(np.sqrt(pcov_b[1, 1]))
+
+    difference = mu_a - mu_b
+    se_diff = float(np.sqrt(se_a ** 2 + se_b ** 2))
+    z = float(norm.ppf(0.5 + confidence / 2.0))
+
+    return {
+        "model": model,
+        "mu_a": mu_a,
+        "mu_b": mu_b,
+        "rate_difference": difference,
+        "se_difference": se_diff,
+        "ci_low": difference - z * se_diff,
+        "ci_high": difference + z * se_diff,
+        "confidence": confidence,
     }

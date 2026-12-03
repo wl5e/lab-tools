@@ -1,7 +1,10 @@
 """Tests for the growth curve fitting module."""
 import pytest
 import numpy as np
-from lab_tools.microbiology.growth_curve.analyzer import fit_growth_curve
+from lab_tools.microbiology.growth_curve.analyzer import (
+    compare_growth_rates,
+    fit_growth_curve,
+)
 from lab_tools.microbiology.growth_curve.models import logistic, gompertz
 
 
@@ -53,3 +56,16 @@ def test_fit_handles_nan_values():
     y = np.array([0.1, np.nan, 0.3, 0.6, 0.8, 1.0])
     res = fit_growth_curve(t, y, model="logistic")
     assert not np.isnan(res["A"])  # should succeed after dropping nan
+
+
+def test_compare_growth_rates_detects_difference():
+    t_a, y_a = create_synthetic_data(logistic, {"A": 1.2, "mu": 0.5, "lag": 1.0}, noise=0.005, num_points=40)
+    t_b, y_b = create_synthetic_data(logistic, {"A": 1.2, "mu": 0.9, "lag": 1.0}, noise=0.005, num_points=40)
+    res = compare_growth_rates(t_a, y_a, t_b, y_b, model="logistic")
+    assert res["model"] == "logistic"
+    assert res["rate_difference"] < 0  # mu_a < mu_b
+    assert res["ci_low"] <= res["rate_difference"] <= res["ci_high"]
+    assert not np.isnan(res["ci_low"])
+    assert not np.isnan(res["ci_high"])
+    # 95% CI should be narrow and exclude zero for this clear difference.
+    assert res["ci_high"] < 0

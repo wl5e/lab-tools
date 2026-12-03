@@ -76,3 +76,7 @@ back to BACKLOG.md to retry.
   blocked: 3 attempts failed (2026-12-02)
 - `hplc-capacity-selectivity` Add capacity factor and selectivity to HPLC SST. Acceptance: both metrics are computed from retention times and tested. Demo: `lab-tools hplc-sst --input peaks.csv --void-time 1.2`. Files: lab_tools/analytical/hplc_sst.py, tests/test_hplc_sst.py
   blocked: 3 attempts failed (2026-12-02)
+- `pipette-as-found-as-left` Add as-found/as-left modes to pipette calibration. Acceptance: the mode changes the pass/fail interpretation and is tested. Demo: `lab-tools pipette-cal --input pipette.csv --mode as-left`. Files: lab_tools/lab_ops/pipette_cal/cli.py, tests/test_pipette_cal_core.py
+  blocked: 3 attempts failed (2026-12-03)
+- `endotoxin-route-k` Add route-specific K factors to endotoxin limits. Acceptance: parenteral, intrathecal and radiopharmaceutical routes select the correct K; tested. Demo: `lab-tools endotoxin limit --route intrathecal --dose 5`. Files: lab_tools/sterility/endotoxin/core.py, tests/test_endotoxin.py
+  blocked: 3 attempts failed (2026-12-03)
