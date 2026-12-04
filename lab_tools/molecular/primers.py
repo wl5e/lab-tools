@@ -88,6 +88,24 @@ def self_dimer_score(sequence: str) -> int:
     return best
 
 
+def gc_clamp_score(sequence: str) -> int:
+    """
+    Return the number of G/C bases in the last 5 nucleotides (3' end).
+
+    PCR primers should end with a short GC clamp: 1-3 G/C bases within the
+    final 5 nucleotides stabilise the 3' end without over-stabilising it.
+    """
+    seq = validate_sequence(sequence)
+    window = seq[-5:]
+    return window.count('G') + window.count('C')
+
+
+def gc_clamp_call(sequence: str) -> str:
+    """Return 'PASS' when the 3' GC clamp has 1-3 G/C, otherwise 'WARN'."""
+    score = gc_clamp_score(sequence)
+    return "PASS" if 1 <= score <= 3 else "WARN"
+
+
 def wallace_tm(sequence: str) -> float:
     """
     Calculate Ta using the Wallace rule: Tm = 2*(A+T) + 4*(G+C).
@@ -205,6 +223,11 @@ def main(argv=None) -> int:
         help="Report the 3' self-complementarity (self-dimer) score"
     )
     parser.add_argument(
+        "--gc-clamp",
+        action="store_true",
+        help="Report the 3' GC-clamp score (G/C in the last 5 nt)"
+    )
+    parser.add_argument(
         "--json",
         action="store_true",
         help="Emit results as JSON"
@@ -235,6 +258,8 @@ def main(argv=None) -> int:
         score = self_dimer_score(sequence)
         result["self_dimer_score"] = score
         result["dimer_call"] = "PASS" if score <= 4 else "WARN"
+        result["gc_clamp_score"] = gc_clamp_score(sequence)
+        result["gc_clamp_call"] = gc_clamp_call(sequence)
         print(json.dumps(result))
         return 0
 
@@ -256,6 +281,11 @@ def main(argv=None) -> int:
         score = self_dimer_score(sequence)
         call = "PASS" if score <= 4 else "WARN"
         print(f"3' self-dimer score: {score} ({call})")
+
+    if args.gc_clamp:
+        gc_score = gc_clamp_score(sequence)
+        gc_call = gc_clamp_call(sequence)
+        print(f"3' GC clamp score: {gc_score} ({gc_call})")
 
     return 0
 

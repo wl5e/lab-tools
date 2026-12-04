@@ -3,6 +3,8 @@ import pytest
 import math
 
 from lab_tools.molecular.primers import (
+    gc_clamp_call,
+    gc_clamp_score,
     main,
     reverse_complement,
     santalucia_tm,
@@ -40,6 +42,34 @@ class TestSelfDimerScore:
     def test_cli_dimer_warn(self, capsys):
         assert main(["check", "--seq", "ACGTACGT", "--dimer"]) == 0
         out = capsys.readouterr().out
+        assert "WARN" in out
+
+class TestGCClamp:
+    def test_valid_gc_clamp(self):
+        # ACGTACGT -> last 5 = TACGT -> 2 G/C
+        assert gc_clamp_score("ACGTACGT") == 2
+        assert gc_clamp_call("ACGTACGT") == "PASS"
+
+    def test_no_gc_at_3_prime_flags(self):
+        # AAAAAT -> last 5 = AAAAT -> 0 G/C
+        assert gc_clamp_score("AAAAAT") == 0
+        assert gc_clamp_call("AAAAAT") == "WARN"
+
+    def test_too_many_gc_at_3_prime_flags(self):
+        # CCCCC -> 5 G/C
+        assert gc_clamp_score("CCCCC") == 5
+        assert gc_clamp_call("CCCCC") == "WARN"
+
+    def test_cli_gc_clamp_pass(self, capsys):
+        assert main(["check", "--seq", "ACGTACGT", "--gc-clamp"]) == 0
+        out = capsys.readouterr().out
+        assert "3' GC clamp score: 2" in out
+        assert "PASS" in out
+
+    def test_cli_gc_clamp_warn(self, capsys):
+        assert main(["check", "--seq", "AAAAAT", "--gc-clamp"]) == 0
+        out = capsys.readouterr().out
+        assert "3' GC clamp score: 0" in out
         assert "WARN" in out
 
 class TestValidateSequence:
