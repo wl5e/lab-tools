@@ -92,6 +92,15 @@ class TestDigestFragments:
         assert wrap['end'] == 1
         assert wrap['length'] == 6
 
+    def test_circular_site_spanning_origin(self):
+        seq = "TCGAATTCAAGAAT"
+        cuts = find_cut_sites(seq, ["EcoRI"], circular=True)
+        assert [c[0] for c in cuts] == [3, 11]
+        frags = digest_fragments(seq, ["EcoRI"], circular=True)
+        assert sorted(f['length'] for f in frags) == [6, 8]
+        wrap = frags[1]
+        assert (wrap['start'], wrap['end'], wrap['length']) == (12, 3, 6)
+
     def test_invalid_sequence(self):
         with pytest.raises(ValueError, match="Sequence must contain only A, C, G, T"):
             digest_fragments("ATCX", ["EcoRI"])

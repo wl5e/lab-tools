@@ -11,7 +11,7 @@ def reverse_complement(seq: str) -> str:
     return ''.join(comp[c] for c in reversed(seq))
 
 
-def find_cut_sites(seq: str, enzymes: List[str]) -> List[Tuple[int, str, int, int, str]]:
+def find_cut_sites(seq: str, enzymes: List[str], circular: bool = False) -> List[Tuple[int, str, int, int, str]]:
     """
     Find all cut positions on top strand.
     Returns list of (cut_pos, enzyme, top_cut, bottom_cut, orientation).
@@ -25,17 +25,25 @@ def find_cut_sites(seq: str, enzymes: List[str]) -> List[Tuple[int, str, int, in
             raise ValueError(f"Unknown enzyme: {name}")
         site, tc, bc = ENZYMES[name]
         L = len(site)
-        # forward orientation
-        for match in re.finditer(site, seq):
-            start = match.start()
-            cut_top = start + tc
-            cuts.append((cut_top, name, tc, bc, '+'))
+        search_seq = seq + seq[:L - 1] if circular else seq
+
+        def add_matches(pattern: str, orientation: str) -> None:
+            for match in re.finditer(pattern, search_seq):
+                start = match.start()
+                if start >= len(seq):
+                    continue
+                if orientation == '+':
+                    cut_top = start + tc
+                else:
+                    cut_top = start + L - bc
+                if circular:
+                    cut_top %= len(seq)
+                cuts.append((cut_top, name, tc, bc, orientation))
+
+        add_matches(site, '+')
         rc_site = reverse_complement(site)
         if rc_site != site:  # avoid double counting palindromic sites
-            for match in re.finditer(rc_site, seq):
-                start = match.start()
-                cut_top = start + L - bc
-                cuts.append((cut_top, name, tc, bc, '-'))
+            add_matches(rc_site, '-')
     cuts.sort(key=lambda x: x[0])
     return cuts
 
@@ -45,7 +53,7 @@ def digest_fragments(sequence: str, enzymes: List[str], circular: bool = False) 
     Simulate digestion and return fragment information.
     """
     seq_len = len(sequence)
-    cuts = find_cut_sites(sequence, enzymes)
+    cuts = find_cut_sites(sequence, enzymes, circular=circular)
     # Build mapping cut_pos -> overhang type
     overhang_map = {}
     for cut_pos, _, tc, bc, _ in cuts:
