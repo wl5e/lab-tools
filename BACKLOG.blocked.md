@@ -80,3 +80,9 @@ back to BACKLOG.md to retry.
   blocked: 3 attempts failed (2026-12-03)
 - `endotoxin-route-k` Add route-specific K factors to endotoxin limits. Acceptance: parenteral, intrathecal and radiopharmaceutical routes select the correct K; tested. Demo: `lab-tools endotoxin limit --route intrathecal --dose 5`. Files: lab_tools/sterility/endotoxin/core.py, tests/test_endotoxin.py
   blocked: 3 attempts failed (2026-12-03)
+- `phylogeny-distance-matrix` Accept aligned FASTA and compute the distance matrix. Acceptance: aligned FASTA yields a matrix and the tree command accepts it; tested. Demo: `lab-tools phylogeny distances --input alignment.fasta`. Files: lab_tools/molecular/phylogeny.py, tests/test_phylogeny.py
+  blocked: 3 attempts failed (2026-12-12)
+- `cfu-countable-range-profiles` Add configurable countable-range profiles. Acceptance: a profile changes the accepted plate range and is tested. Demo: `lab-tools cfu calculate --counts 300 --dilution 1e-3 --volume 1 --range 30-300`. Files: lab_tools/microbiology/cfu.py, tests/test_cfu.py
+  blocked: 3 attempts failed (2026-12-12)
+- `sterility-ep-tables` Add EP 2.6.1 table differences to sterility sizing. Acceptance: `--pharmacopoeia EP` selects the EP table and is tested. Demo: `lab-tools sterility size --method membrane --fill-volume 100 --pharmacopoeia EP`. Files: lab_tools/sterility/sterility.py, tests/test_sterility.py
+  blocked: 3 attempts failed (2026-12-12)
