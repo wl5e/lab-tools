@@ -130,3 +130,33 @@ def test_plan_cli_prints_rate_and_confidence(capsys):
     out = capsys.readouterr().out
     assert 'Target rate: 0.001' in out
     assert 'Confidence: 0.95' in out
+
+
+def test_plan_cli_json(capsys):
+    import json
+    rc = mfa.main(['plan', '--target-rate', '0.001', '--confidence', '0.95', '--json'])
+    assert rc == 0
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert data['sample_size'] == 2996
+    assert data['target_rate'] == 0.001
+    assert data['confidence'] == 0.95
+    assert 'upper_bound' in data
+
+
+def test_analysis_cli_json(tmp_path, capsys):
+    import json
+    csv_file = tmp_path / "test.csv"
+    csv_file.write_text("batch,n,contaminated\nB1,1000,5\nB2,1000,8\n")
+    rc = mfa.main(['--input', str(csv_file), '--alpha', '0.05', '--json'])
+    assert rc == 0
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert len(data['batches']) == 2
+    assert data['aggregate']['n'] == 2000
+    assert data['aggregate']['contaminated'] == 13
+    assert 'rate' in data['aggregate']
+    assert 'ci_lower' in data['aggregate']
+    assert 'ci_upper' in data['aggregate']
+    assert 'z' in data['trend_test']
+    assert 'p_value' in data['trend_test']

@@ -6,6 +6,7 @@ Core analysis logic and CLI for media fill contamination data per USP <1116>.
 """
 import argparse
 import csv
+import json
 import math
 import sys
 from typing import List, Optional, Tuple
@@ -220,6 +221,8 @@ def _plan_main(argv: List[str]) -> int:
                         help='Target contamination rate (e.g. 0.001).')
     parser.add_argument('--confidence', type=float, default=0.95,
                         help='Confidence level for the upper bound (default 0.95).')
+    parser.add_argument('--json', action='store_true',
+                        help='Emit result as JSON.')
     args = parser.parse_args(argv)
     try:
         n = plan_sample_size(args.target_rate, args.confidence)
@@ -227,10 +230,18 @@ def _plan_main(argv: List[str]) -> int:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     upper = -math.log(1 - args.confidence) / n
-    print(f"Target rate: {args.target_rate}")
-    print(f"Confidence: {args.confidence}")
-    print(f"Minimum sample size: {n}")
-    print(f"Upper bound at 0 contaminants: {upper:.6f}")
+    if args.json:
+        print(json.dumps({
+            "target_rate": args.target_rate,
+            "confidence": args.confidence,
+            "sample_size": n,
+            "upper_bound": upper,
+        }))
+    else:
+        print(f"Target rate: {args.target_rate}")
+        print(f"Confidence: {args.confidence}")
+        print(f"Minimum sample size: {n}")
+        print(f"Upper bound at 0 contaminants: {upper:.6f}")
     return 0
 
 
@@ -248,11 +259,48 @@ def main(argv: Optional[List[str]] = None) -> int:
                         help='Optional path for result CSV report.')
     parser.add_argument('--alpha', type=float, default=0.05,
                         help='Significance level for confidence intervals (default 0.05).')
+    parser.add_argument('--json', action='store_true',
+                        help='Emit result as JSON.')
     args = parser.parse_args(argv)
 
     try:
-        summary = compute_analysis(args.input, args.output, args.alpha)
-        print(summary)
+        if args.json:
+            rows = parse_csv(args.input)
+            results = analyze_batches(rows, args.alpha)
+            overall = aggregate(results, args.alpha)
+            Z, p_val = cochran_armitage_trend(results)
+            payload = {
+                "batches": [
+                    {
+                        "batch": r.batch_id,
+                        "n": r.n,
+                        "contaminated": r.x,
+                        "rate": r.rate,
+                        "ci_lower": r.ci_lower,
+                        "ci_upper": r.ci_upper,
+                    }
+                    for r in results
+                ],
+                "aggregate": {
+                    "batch": overall.batch_id,
+                    "n": overall.n,
+                    "contaminated": overall.x,
+                    "rate": overall.rate,
+                    "ci_lower": overall.ci_lower,
+                    "ci_upper": overall.ci_upper,
+                },
+                "trend_test": {
+                    "z": Z,
+                    "p_value": p_val,
+                    "significant": p_val < 0.05,
+                },
+            }
+            if args.output:
+                _write_report(results, overall, Z, p_val, args.output)
+            print(json.dumps(payload, indent=2))
+        else:
+            summary = compute_analysis(args.input, args.output, args.alpha)
+            print(summary)
     except Exception as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
