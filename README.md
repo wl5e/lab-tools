@@ -56,6 +56,28 @@ lab-tools hemocytometer --help
 lab-tools pipette-cal --help
 ```
 
+## What shipped this quarter
+
+The latest tools shipped this quarter:
+
+- `lab-tools cfu` — CFU enumeration from dilution plates (USP ⟨61⟩/⟨62⟩)
+- `lab-tools mpn` — most probable number estimate
+- `lab-tools media-fill` — aseptic process simulation (USP ⟨1116⟩)
+- `lab-tools growth-curve` — logistic / Gompertz growth kinetics
+- `lab-tools bioburden-spc` — I-MR control charts (Western Electric)
+- `lab-tools d-z-f0` — D-value, Z-value, F0 lethality
+- `lab-tools sterility` — sterility-test sample sizes (USP ⟨71⟩)
+- `lab-tools endotoxin` — endotoxin limits + MVD (USP ⟨85⟩)
+- `lab-tools qpcr` — ΔΔCt relative gene expression
+- `lab-tools primers` — annealing temperature + dimer analysis
+- `lab-tools restriction` — restriction digest simulation
+- `lab-tools phylogeny` — neighbor-joining trees
+- `lab-tools elisa` — 4PL standard curves
+- `lab-tools lod-loq` — LOD / LOQ (ICH Q2(R1))
+- `lab-tools hplc-sst` — HPLC system suitability
+- `lab-tools hemocytometer` — cell count / viability
+- `lab-tools pipette-cal` — pipette calibration (ISO 8655)
+
 ## cfu — worked example
 
 A 1:10 serial dilution plated at 0.1 mL per plate with duplicate counts:
