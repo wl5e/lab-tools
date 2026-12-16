@@ -7,6 +7,7 @@ resolution, and %RSD from chromatographic peak data in CSV format.
 
 import argparse
 import csv
+import json
 import math
 import statistics
 import sys
@@ -199,6 +200,32 @@ def process_data(
     return results
 
 
+def _json_safe(value):
+    """Convert non-finite floats to None for JSON encoding."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def results_to_json(results: List[dict]) -> str:
+    """Serialize SST results to a JSON string."""
+    payload = {
+        "peaks": [
+            {
+                "name": r["name"],
+                "retention_time": _json_safe(r["tr_mean"]),
+                "plates": _json_safe(r["plates"]),
+                "tailing": _json_safe(r["tailing"]),
+                "resolution": _json_safe(r["resolution"]),
+                "rsd": _json_safe(r["tr_rsd"]),
+                "injections": r["tr_count"],
+            }
+            for r in results
+        ]
+    }
+    return json.dumps(payload, indent=2)
+
+
 def format_table(results: List[dict]) -> str:
     """Format results as an aligned ASCII table."""
     if not results:
@@ -232,6 +259,7 @@ def format_table(results: List[dict]) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="HPLC System Suitability Calculator")
     parser.add_argument("input", help="CSV file with peak data")
+    parser.add_argument("--json", action="store_true", help="Emit results as JSON")
     parser.add_argument("-m", "--method", choices=["half", "base"], default="base",
                         help="Plate count method (half-height or base width)")
     parser.add_argument("-t", "--tailing-method", choices=["asymmetry", "5pct"], default="asymmetry",
@@ -249,6 +277,10 @@ def main(argv=None) -> int:
 
     # Process
     results = process_data(rows, args.method, args.tailing_method, args.resolution_method, args.injection_column)
+
+    if args.json:
+        print(results_to_json(results))
+        return 0
 
     # Print table
     table = format_table(results)

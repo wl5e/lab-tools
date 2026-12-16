@@ -1,4 +1,5 @@
 import io
+import json
 import math
 import statistics
 import tempfile
@@ -189,5 +190,23 @@ def test_resolution_averaged_across_injections():
             + calc_resolution_base(2.0, 4.0, 0.4, 0.4)
         ) / 2.0
         assert math.isclose(results[0]['resolution'], expected, rel_tol=1e-4)
+    finally:
+        csv_file.unlink()
+
+
+def test_json_output(capsys):
+    from lab_tools.analytical.hplc_sst import main as hplc_main
+    csv_file = _write_temp_csv(SAMPLE_CSV)
+    try:
+        rc = hplc_main([str(csv_file), "--json"])
+        assert rc == 0
+        data = json.loads(capsys.readouterr().out)
+        peaks = data["peaks"]
+        assert len(peaks) == 3
+        for peak in peaks:
+            for key in ("plates", "tailing", "resolution", "rsd"):
+                assert key in peak
+        assert peaks[0]["name"] == "Solvent"
+        assert math.isclose(peaks[0]["plates"], 1600.0, rel_tol=1e-4)
     finally:
         csv_file.unlink()
