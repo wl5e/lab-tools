@@ -256,6 +256,68 @@ def format_table(results: List[dict]) -> str:
     return "\n".join(lines)
 
 
+LIMIT_KEYS = ("plates", "tailing", "resolution", "rsd")
+
+
+def parse_limits(spec: str) -> Dict[str, float]:
+    """Parse a --limits spec like 'plates=2000,rsd=2.0' into a dict."""
+    limits: Dict[str, float] = {}
+    if not spec:
+        return limits
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "=" not in part:
+            sys.exit(f"Invalid limit '{part}': expected key=value.")
+        key, _, raw = part.partition("=")
+        key = key.strip().lower()
+        if key not in LIMIT_KEYS:
+            sys.exit(f"Unknown limit '{key}'. Valid: {', '.join(LIMIT_KEYS)}")
+        try:
+            limits[key] = float(raw)
+        except ValueError:
+            sys.exit(f"Invalid value for limit '{key}': '{raw}' is not a number.")
+    return limits
+
+
+def evaluate_limits(results: List[dict], limits: Dict[str, float]) -> List[dict]:
+    """Evaluate each peak against the configured SST limits."""
+    checks: List[dict] = []
+    for r in results:
+        for key in LIMIT_KEYS:
+            if key not in limits:
+                continue
+            limit = limits[key]
+            value = r["tr_rsd"] if key == "rsd" else r[key]
+            if value is None or (isinstance(value, float) and not math.isfinite(value)):
+                passed = False
+            elif key in ("tailing", "rsd"):
+                passed = value <= limit
+            else:
+                passed = value >= limit
+            checks.append({
+                "peak": r["name"],
+                "criterion": key,
+                "value": value,
+                "limit": limit,
+                "passed": bool(passed),
+            })
+    return checks
+
+
+def format_limits(checks: List[dict]) -> str:
+    """Render PASS/FAIL lines for each evaluated criterion."""
+    lines = []
+    for c in checks:
+        status = "PASS" if c["passed"] else "FAIL"
+        op = "<=" if c["criterion"] in ("tailing", "rsd") else ">="
+        val = c["value"]
+        val_s = f"{val:.3f}" if isinstance(val, float) and math.isfinite(val) else "N/A"
+        lines.append(f"{status}  {c['peak']}  {c['criterion']} {val_s} {op} {c['limit']}")
+    return "\n".join(lines)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="HPLC System Suitability Calculator")
     parser.add_argument("input", help="CSV file with peak data")
@@ -270,6 +332,8 @@ def main(argv=None) -> int:
                         help="Column name for injection identifier (optional)")
     parser.add_argument("-d", "--delimiter", type=str, default=",",
                         help="CSV delimiter (default: comma)")
+    parser.add_argument("--limits", type=str, default=None,
+                        help="SST pass/fail limits, e.g. plates=2000,tailing=2.0,resolution=1.5,rsd=2.0")
     args = parser.parse_args(argv)
 
     # Read input
@@ -285,6 +349,11 @@ def main(argv=None) -> int:
     # Print table
     table = format_table(results)
     print(table)
+    if args.limits:
+        limits = parse_limits(args.limits)
+        checks = evaluate_limits(results, limits)
+        print()
+        print(format_limits(checks))
     print()
     print("Calculation completed successfully.")
     return 0

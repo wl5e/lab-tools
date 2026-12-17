@@ -210,3 +210,20 @@ def test_json_output(capsys):
         assert math.isclose(peaks[0]["plates"], 1600.0, rel_tol=1e-4)
     finally:
         csv_file.unlink()
+
+
+def test_limits_pass_fail_output(capsys):
+    from lab_tools.analytical.hplc_sst import main as hplc_main
+    csv_file = _write_temp_csv(REPLICATE_CSV)
+    try:
+        rc = hplc_main([
+            str(csv_file),
+            "--limits",
+            "plates=2000,tailing=2.0,resolution=1.5,rsd=2.0",
+        ])
+        assert rc == 0
+        out = capsys.readouterr().out
+        assert "FAIL  Compound A  rsd" in out
+        assert "PASS  Compound A  plates" in out
+    finally:
+        csv_file.unlink()
