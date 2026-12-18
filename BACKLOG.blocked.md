@@ -86,3 +86,5 @@ back to BACKLOG.md to retry.
   blocked: 3 attempts failed (2026-12-12)
 - `sterility-ep-tables` Add EP 2.6.1 table differences to sterility sizing. Acceptance: `--pharmacopoeia EP` selects the EP table and is tested. Demo: `lab-tools sterility size --method membrane --fill-volume 100 --pharmacopoeia EP`. Files: lab_tools/sterility/sterility.py, tests/test_sterility.py
   blocked: 3 attempts failed (2026-12-12)
+- `hplc-sst-outlier-injections` Flag outlier injections in HPLC replicate data. Acceptance: a spiked retention time is flagged by a Grubbs-style check; a test exercises the flag and output. Demo: `lab-tools hplc-sst peaks.csv --outliers grubbs`. Files: lab_tools/analytical/hplc_sst.py, tests/test_hplc_sst.py — Replicate injections often contain one bad run that inflates %RSD and resolution.
+  blocked: 3 attempts failed (2026-12-18)

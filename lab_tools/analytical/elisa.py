@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 from scipy.optimize import curve_fit
+from scipy.stats import norm
 
 
 class StandardCurve:
@@ -188,8 +189,40 @@ class StandardCurve:
 
         # For 4PL we assume we have stored the covariance matrix.
         # We need to re-run fit? We can store pcov during fit.
-        warnings.warn("Full 4PL CI not implemented. Returning NaN.")
-        return np.nan, np.nan
+        if self.pcov is None:
+            return np.nan, np.nan
+
+        a = self.params["A"]
+        b = self.params["B"]
+        c = self.params["C"]
+        d = self.params["D"]
+        od = float(od)
+
+        # OD must lie strictly between the lower and upper asymptotes.
+        if not (min(a, d) < od < max(a, d)):
+            return np.nan, np.nan
+
+        ratio_minus_one = (a - d) / (od - d) - 1.0
+        if ratio_minus_one <= 0 or b == 0:
+            return np.nan, np.nan
+
+        conc = c * ratio_minus_one ** (1.0 / b)
+
+        # Jacobian of the inverse 4PL w.r.t. (A, B, C, D).
+        u_pow = ratio_minus_one ** (1.0 / b - 1.0)
+        d_da = c * (1.0 / b) * u_pow * (1.0 / (od - d))
+        d_db = conc * (-np.log(ratio_minus_one) / (b ** 2))
+        d_dc = conc / c
+        d_dd = c * (1.0 / b) * u_pow * ((a - od) / ((od - d) ** 2))
+        grad = np.array([d_da, d_db, d_dc, d_dd])
+
+        var = float(grad @ self.pcov @ grad)
+        if not np.isfinite(var) or var < 0:
+            return np.nan, np.nan
+
+        z = norm.ppf(1.0 - alpha / 2.0)
+        se = np.sqrt(var)
+        return conc - z * se, conc + z * se
 
     def summary(self) -> str:
         """Return a formatted summary of the fitted curve."""

@@ -99,3 +99,14 @@ def test_4pl_covariance_shape(standard_data):
     curve.fit()
     assert curve.pcov is not None
     assert curve.pcov.shape == (4, 4)
+
+
+def test_4pl_concentration_ci(standard_data):
+    conc, od = standard_data
+    rng = np.random.default_rng(0)
+    od_noisy = od + rng.normal(0, 0.01, size=od.shape)
+    curve = StandardCurve(conc, od_noisy, model="4pl")
+    curve.fit()
+    lower, upper = curve.concentration_ci(1.5)
+    assert np.isfinite(lower) and np.isfinite(upper)
+    assert lower < upper
