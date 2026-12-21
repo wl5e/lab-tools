@@ -110,3 +110,29 @@ def test_4pl_concentration_ci(standard_data):
     lower, upper = curve.concentration_ci(1.5)
     assert np.isfinite(lower) and np.isfinite(upper)
     assert lower < upper
+
+
+def test_drop_outliers_refit_changes_parameters():
+    conc = np.array([1000.0, 500.0, 200.0, 100.0, 10.0, 1.0, 0.5])
+    od_clean = 3.0 + (0.1 - 3.0) / (1.0 + (conc / 50.0) ** 1.0)
+    od_bad = od_clean.copy()
+    od_bad[3] += 3.0
+
+    curve_keep = StandardCurve(
+        conc.copy(), od_bad.copy(), model="4pl", outlier_threshold=1.2
+    )
+    curve_keep.fit()
+    params_keep = dict(curve_keep.params)
+
+    curve_drop = StandardCurve(
+        conc.copy(), od_bad.copy(), model="4pl", outlier_threshold=1.2
+    )
+    curve_drop.fit_drop_outliers()
+
+    assert curve_drop.dropped_outliers
+    assert not curve_drop.outliers
+    assert any(
+        abs(params_keep[k] - curve_drop.params[k]) > 1e-6
+        for k in ("A", "B", "C", "D")
+    )
+    assert "Dropped outliers" in curve_drop.summary()

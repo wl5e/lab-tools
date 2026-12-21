@@ -59,6 +59,7 @@ class StandardCurve:
         self.pcov: Optional[np.ndarray] = None
         self.r_squared: Optional[float] = None
         self.outliers: List[int] = []
+        self.dropped_outliers: List[int] = []
         self._pred_fun = None
 
     def fit(self) -> None:
@@ -69,6 +70,34 @@ class StandardCurve:
             self._fit_linear()
 
         self._flag_outliers()
+
+    def fit_drop_outliers(self) -> None:
+        """Fit, flag outliers, drop them, and refit the curve."""
+        self.fit()
+        if not self.outliers:
+            return
+        keep = np.ones(len(self.x), dtype=bool)
+        keep[self.outliers] = False
+        n_keep = int(np.sum(keep))
+        min_pts = 4 if self.model == "4pl" else 2
+        if n_keep < min_pts:
+            raise RuntimeError(
+                f"Dropping outliers leaves {n_keep} points; need at least {min_pts}."
+            )
+        orig_x, orig_y = self.x.copy(), self.y.copy()
+        self.dropped_outliers = list(self.outliers)
+        self.x = orig_x[keep]
+        self.y = orig_y[keep]
+        try:
+            if self.model == "4pl":
+                self._fit_4pl()
+            else:
+                self._fit_linear()
+        except Exception:
+            self.x, self.y = orig_x, orig_y
+            self.dropped_outliers = []
+            raise
+        self.outliers = []
 
     def _four_pl(self, x: np.ndarray, a: float, b: float, c: float, d: float) -> np.ndarray:
         """4-parameter logistic function.
@@ -242,6 +271,9 @@ class StandardCurve:
             lines.append(f"m (slope): {self.params['slope']:.4f}")
             lines.append(f"b (intercept): {self.params['intercept']:.4f}")
 
+        if self.dropped_outliers:
+            lines.append(f"Dropped outliers (indices): {self.dropped_outliers}")
+
         if self.outliers:
             lines.append(f"Potential outliers (indices): {self.outliers}")
         else:
@@ -298,6 +330,11 @@ def _build_parser() -> argparse.ArgumentParser:
         type=float,
         default=2.5,
         help="Z-score threshold for flagging outliers (default: 2.5)",
+    )
+    parser.add_argument(
+        "--drop-outliers",
+        action="store_true",
+        help="Remove flagged outlier standards and refit the curve",
     )
     parser.add_argument(
         "--output",
@@ -359,7 +396,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             model=args.model,
             outlier_threshold=args.outlier_threshold,
         )
-        curve.fit()
+        if args.drop_outliers:
+            curve.fit_drop_outliers()
+        else:
+            curve.fit()
     except Exception as e:
         return _err(f"Curve fitting failed: {e}")
 
