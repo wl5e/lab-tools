@@ -136,3 +136,28 @@ def test_drop_outliers_refit_changes_parameters():
         for k in ("A", "B", "C", "D")
     )
     assert "Dropped outliers" in curve_drop.summary()
+
+
+def test_cli_json_output(standard_data, tmp_path, capsys):
+    import json
+    from lab_tools.analytical.elisa import main as elisa_main
+
+    conc, od = standard_data
+    rows = ["Type,Concentration,OD,SampleID"]
+    for c, o in zip(conc, od):
+        rows.append(f"Standard,{c},{o},")
+    rows.append("Unknown,,1.5,S1")
+    csv_path = tmp_path / "standards.csv"
+    csv_path.write_text("\n".join(rows) + "\n")
+
+    rc = elisa_main(["--input", str(csv_path), "--json"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["model"] == "4pl"
+    assert "params" in payload
+    assert payload["r_squared"] is not None
+    assert isinstance(payload["outliers"], list)
+    assert isinstance(payload["dropped_outliers"], list)
+    assert len(payload["unknowns"]) == 1
+    assert payload["unknowns"][0]["SampleID"] == "S1"
+    assert payload["unknowns"][0]["Concentration"] is not None

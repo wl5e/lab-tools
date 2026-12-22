@@ -6,6 +6,7 @@ data, flag outliers, and back-calculate unknown sample concentrations.
 """
 
 import argparse
+import json
 import sys
 import warnings
 from pathlib import Path
@@ -342,6 +343,11 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Save results to CSV (default: print to stdout)",
     )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit results as JSON to stdout (machine-readable)",
+    )
     return parser
 
 
@@ -414,6 +420,32 @@ def main(argv: Optional[List[str]] = None) -> int:
         results_df = pd.DataFrame(results)
     else:
         results_df = pd.DataFrame()
+
+    if args.json:
+        params_json = {
+            k: (float(v) if np.isfinite(v) else None)
+            for k, v in curve.params.items()
+        }
+        unknowns_json = []
+        if not unknowns.empty:
+            od_values = unknowns[args.od_col].values
+            concs = curve.predict_conc(od_values)
+            for sid, od, conc in zip(sample_ids.values, od_values, concs):
+                unknowns_json.append({
+                    "SampleID": str(sid),
+                    "OD": float(od),
+                    "Concentration": float(conc) if np.isfinite(conc) else None,
+                })
+        payload = {
+            "model": curve.model,
+            "params": params_json,
+            "r_squared": float(curve.r_squared) if curve.r_squared is not None else None,
+            "outliers": list(curve.outliers),
+            "dropped_outliers": list(curve.dropped_outliers),
+            "unknowns": unknowns_json,
+        }
+        print(json.dumps(payload))
+        return 0
 
     print(curve.summary())
     if not results_df.empty:
