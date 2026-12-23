@@ -456,6 +456,8 @@ def _build_parser() -> argparse.ArgumentParser:
                        help="Number of replicate plates per dilution (default: 2)")
     quick.add_argument("--sample-mass-g", type=float, default=None,
                        help="Sample mass in grams for CFU/g calculation")
+    quick.add_argument("--json", action="store_true",
+                       help="Emit machine-readable JSON instead of formatted text")
 
     # --- example ---
     example = sub.add_parser("example", help="Generate an example CSV template file")
@@ -586,7 +588,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"Calculation error: {exc}", file=sys.stderr)
             return 1
 
-        print(calculator.format_result(result))
+        if args.json:
+            print(json.dumps({
+                "cfu_per_ml": result.cfu_per_ml,
+                "cfu_per_g": result.cfu_per_g,
+                "uncertainty_percent": result.uncertainty_percent,
+                "plates_used": result.plates_used,
+                "dilutions_used": result.dilutions_used,
+                "method": result.method,
+                "countable_range": list(result.countable_range),
+                "notes": result.notes,
+            }, indent=2))
+        else:
+            print(calculator.format_result(result))
         return 0
 
     # No command or unrecognized

@@ -252,6 +252,22 @@ class TestCLI:
         captured = capsys.readouterr()
         assert "CFU/mL" in captured.out
 
+    def test_quick_json_output(self, capsys):
+        ret = main([
+            "quick",
+            "--counts", "245,231,42,38",
+            "--dilutions", "0.01,0.001",
+            "--replicates", "2",
+            "--json",
+        ])
+        assert ret == 0
+        captured = capsys.readouterr()
+        result = json.loads(captured.out)
+        assert result["cfu_per_ml"] > 0
+        assert result["plates_used"] == 4
+        assert "uncertainty_percent" in result
+        assert "notes" in result
+
     def test_quick_mismatched_counts(self, capsys):
         ret = main([
             "quick",
