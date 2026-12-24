@@ -156,6 +156,26 @@ class TestDilutionCFUCalculator:
         assert "CFU/mL" in output
         assert "Uncertainty" in output
 
+    def test_non_monotonic_series_warns(self):
+        plates = [
+            DilutionPlate(dilution_factor=0.1, volume_plated_ml=0.1, colony_count=100, replicate_id="A"),
+            DilutionPlate(dilution_factor=0.1, volume_plated_ml=0.1, colony_count=200, replicate_id="B"),
+            DilutionPlate(dilution_factor=0.01, volume_plated_ml=0.1, colony_count=250, replicate_id="A"),
+            DilutionPlate(dilution_factor=0.01, volume_plated_ml=0.1, colony_count=280, replicate_id="B"),
+        ]
+        result = self.calc.calculate_from_plates(plates)
+        assert any("Non-monotonic" in note for note in result.notes)
+
+    def test_monotonic_series_no_warning(self):
+        plates = [
+            DilutionPlate(dilution_factor=0.1, volume_plated_ml=0.1, colony_count=200, replicate_id="A"),
+            DilutionPlate(dilution_factor=0.1, volume_plated_ml=0.1, colony_count=220, replicate_id="B"),
+            DilutionPlate(dilution_factor=0.01, volume_plated_ml=0.1, colony_count=50, replicate_id="A"),
+            DilutionPlate(dilution_factor=0.01, volume_plated_ml=0.1, colony_count=40, replicate_id="B"),
+        ]
+        result = self.calc.calculate_from_plates(plates)
+        assert not any("Non-monotonic" in note for note in result.notes)
+
 
 class TestPlatesFromSerialDilution:
     """Tests for the convenience constructor."""

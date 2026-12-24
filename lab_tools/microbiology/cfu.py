@@ -182,6 +182,27 @@ class DilutionCFUCalculator:
                     "Consider adjusting dilution series and re-plating."
                 )
 
+        # Check for non-monotonic dilution series: more dilute plates should
+        # yield fewer colonies than more concentrated ones.
+        counts_by_dilution: Dict[float, List[int]] = {}
+        for plate in usable_plates:
+            counts_by_dilution.setdefault(plate.dilution_factor, []).append(
+                plate.colony_count
+            )
+        ordered_dilutions = sorted(counts_by_dilution.keys(), reverse=True)
+        mean_counts = [
+            sum(counts_by_dilution[d]) / len(counts_by_dilution[d])
+            for d in ordered_dilutions
+        ]
+        if any(
+            mean_counts[i + 1] > mean_counts[i]
+            for i in range(len(mean_counts) - 1)
+        ):
+            notes.append(
+                "WARNING: Non-monotonic dilution series — counts increase "
+                "with dilution; check plating or dilution error."
+            )
+
         # Calculate CFU/mL for each usable plate
         cfu_values: List[float] = []
         dilution_groups: Dict[float, List[float]] = {}
