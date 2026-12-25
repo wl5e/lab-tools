@@ -156,3 +156,20 @@ def test_parse_empty_file():
         # parsing an empty file with header expects at least one row
         with pytest.raises(ValueError, match="empty"):
             parse_csv(f.name)
+
+
+def test_main_json_output(capsys, tmp_path):
+    import json
+    from lab_tools.analytical.lod_loq import main
+    csv_path = tmp_path / "data.csv"
+    csv_path.write_text(SAMPLE_CSV)
+    rc = main([str(csv_path), "--json"])
+    assert rc == 0
+    out = capsys.readouterr().out
+    data = json.loads(out)
+    assert data["slope"] == pytest.approx(0.0941, abs=0.001)
+    assert "intercept" in data
+    assert "r_squared" in data
+    assert "sy" in data
+    assert data["lod"] == pytest.approx(3.3 * data["sy"] / data["slope"])
+    assert data["loq"] == pytest.approx(10.0 * data["sy"] / data["slope"])

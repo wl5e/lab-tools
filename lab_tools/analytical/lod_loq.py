@@ -7,6 +7,7 @@ from calibration data using linear regression, compliant with ICH Q2(R1).
 
 import argparse
 import csv
+import json
 import math
 import sys
 from typing import List, Tuple, Dict
@@ -148,6 +149,8 @@ def main(argv=None) -> int:
                         help="Field delimiter (default ',')")
     parser.add_argument('--no-header', action='store_true',
                         help='CSV file has no header row')
+    parser.add_argument('--json', action='store_true',
+                        help='Emit results as JSON')
     args = parser.parse_args(argv)
 
     try:
@@ -155,6 +158,19 @@ def main(argv=None) -> int:
                                  has_header=not args.no_header)
         reg = linear_regression(conc, signal)
         lod, loq = calculate_lod_loq(reg['slope'], reg['sy'])
+
+        if args.json:
+            result = {
+                'slope': reg['slope'],
+                'intercept': reg['intercept'],
+                'r_squared': reg['r_squared'],
+                'sy': reg['sy'],
+                'n': reg['n'],
+                'lod': lod,
+                'loq': loq,
+            }
+            print(json.dumps(result))
+            return 0
 
         # Pretty print results
         print("\nSignal vs Concentration")
